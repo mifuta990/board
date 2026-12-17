@@ -160,6 +160,47 @@
   .dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
   .err-text{color:var(--red);font-size:12px;min-height:16px;margin-top:6px}
 
+  /* filter */
+  .filters{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 20px;border-bottom:1px solid var(--grey-2);background:#fff}
+  .fchip{border:1px solid var(--grey-2);background:#fff;border-radius:999px;padding:3px 12px;font-size:13px;color:var(--muted)}
+  .fchip:hover{border-color:var(--navy-2)}
+  .fchip.on{background:var(--navy);border-color:var(--navy);color:#fff}
+  .filters select,.filters input{padding:4px 8px;border:1px solid var(--grey-2);border-radius:6px;background:#fff;font-size:13px}
+  .filters input{width:170px}
+  .filters .muted{margin-left:4px}
+  .col-empty{font-size:12px;color:var(--muted);padding:4px 6px}
+
+  /* AI */
+  .overlay.top{z-index:15}
+  .ai-modal{max-width:860px}
+  .ai-body{padding:4px 20px 20px}
+  .ai-body textarea{width:100%;min-height:150px;padding:8px 10px;border:1px solid var(--grey-2);border-radius:6px;font-size:13px;resize:vertical}
+  .ai-body textarea:focus{outline:none;border-color:var(--navy-2)}
+  .ai-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:8px}
+  .ai-tools label{font-size:13px;display:flex;align-items:center;gap:4px;cursor:pointer}
+  .ai-usage{font-size:12px;color:var(--navy);background:var(--navy-soft);border-radius:999px;padding:2px 10px}
+  .ai-usage.full{color:var(--red);background:var(--red-soft)}
+  .thumb{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+  .thumb img{height:44px;border-radius:4px;border:1px solid var(--grey-2)}
+  .ai-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+  .ai-btn{border:1px solid var(--navy-soft);background:var(--navy-soft);color:var(--navy);border-radius:6px;padding:5px 10px;font-size:13px}
+  .ai-btn:hover{border-color:var(--navy-2)}
+  .rv{margin-top:16px;border-top:1px solid var(--grey-2);padding-top:12px}
+  .rv h4{margin:0 0 8px;font-size:14px;display:flex;align-items:center;gap:10px}
+  .rv-list{display:flex;flex-direction:column;gap:4px;max-height:52vh;overflow-y:auto;padding-right:4px}
+  .rv-row{display:grid;grid-template-columns:30px 1fr 110px 140px;gap:6px;align-items:center}
+  .rv-row.l1{margin-left:28px}.rv-row.l2{margin-left:56px}
+  .rv-row input{width:100%;padding:4px 7px;border:1px solid var(--grey-2);border-radius:5px;font-size:13px;background:#fff}
+  .rv-row.head input{font-weight:700}
+  .rv-row.off input,.rv-row.off .rv-text{opacity:.4;text-decoration:line-through}
+  .rv-row.dim{opacity:.35;pointer-events:none}
+  .rv-text{font-size:13px;grid-column:2/-1}
+  .rv-sec{font-size:12px;color:var(--muted);margin:10px 0 2px;font-weight:700}
+  .tg{width:28px;height:26px;border-radius:5px;border:1px solid var(--green);background:var(--green-soft);color:var(--green);font-weight:700;padding:0}
+  .tg.no{border-color:var(--red);background:var(--red-soft);color:var(--red)}
+  .rv-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:12px;align-items:center}
+  @media (max-width:640px){.rv-row{grid-template-columns:30px 1fr 1fr}.rv-row input:first-of-type{grid-column:2/-1}.rv-row.l1,.rv-row.l2{margin-left:10px}}
+
   #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:#fff;
     padding:8px 14px;border-radius:6px;font-size:13px;display:none;z-index:40}
 </style>
@@ -170,13 +211,17 @@
   <h1 id="boardTitle">Board</h1>
   <span id="sync" class="sync"></span>
   <button class="btn" id="archBtn" style="display:none">Arsip</button>
+  <button class="btn" id="mailBtn" style="display:none" title="Kirim email ringkasan (lewat deadline + 7 hari ke depan) sekarang">✉</button>
+  <button class="btn" id="exportBtn" title="Download seluruh board sebagai Excel">Export</button>
   <button class="btn" id="refreshBtn" title="Muat ulang data">⟳</button>
   <button class="btn" id="editBtn">Mode edit</button>
 </header>
+<div class="filters" id="filters"></div>
 <div id="banner"></div>
 <main id="board"></main>
 
 <div class="overlay" id="overlay"><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
+<div class="overlay top" id="aiOverlay"><div class="modal ai-modal" id="aiPanel" role="dialog" aria-modal="true"></div></div>
 <div class="menu" id="menu"></div>
 
 <div class="overlay" id="keyOverlay">
@@ -362,6 +407,7 @@ async function load(){
     setSync("Memuat…");
     const res = await call(null);
     if (!res.ok) throw new Error(res.error || "Gagal memuat");
+    if (res.meta) META = res.meta;
     if (pending) return;
     DB = normalize(res.data); renderAll();
     setSync("Diperbarui " + new Date().toTimeString().slice(0, 5));
@@ -388,6 +434,7 @@ function removeRow(table, id){
 
 /* ---------- board ---------- */
 function renderAll(){
+  renderFilters();
   renderBoard();
   if (view) {
     const node = getNode(view.type, view.id);
@@ -420,16 +467,71 @@ function renderBoard(){
 }
 
 function renderColumn(g){
-  const targets = DB.targets.filter(t => t.goalId === g.id && visible(t)).sort(byOrder);
+  const all = DB.targets.filter(t => t.goalId === g.id && visible(t)).sort(byOrder);
+  const targets = all.filter(matchTarget);
   const title = h("span", { class: "col-title" }, g.title);
   return h("section", { class: "col" },
     h("div", { class: "col-head" },
       title,
-      h("span", { class: "count" }, targets.length),
+      h("span", { class: "count" }, filterOn() ? `${targets.length}/${all.length}` : all.length),
+      canEdit && h("button", { class: "icon", title: "AI: susun target dari jadwal / teks / foto", onclick: () => openAI("goal", { goalId: g.id }) }, "✨"),
       canEdit && h("button", { class: "icon", title: "Ganti nama goal", onclick: () => renameGoal(g, title) }, "✎"),
       canEdit && h("button", { class: "icon", title: "Hapus goal", onclick: () => deleteGoal(g) }, "×")),
-    h("div", { class: "cards" }, targets.map(t => cardEl("target", t))),
+    h("div", { class: "cards" }, targets.map(t => cardEl("target", t)),
+      filterOn() && all.length && !targets.length ? h("div", { class: "col-empty" }, "Tidak ada yang cocok dengan filter.") : null),
     canEdit && renderTargetAdder(g));
+}
+
+/* ---------- filter ---------- */
+const FILTER = { when: "all", pic: "", q: "" };
+const filterOn = () => FILTER.when !== "all" || FILTER.pic || FILTER.q;
+function nodesOfTarget(t){
+  const cards = DB.cards.filter(c => c.targetId === t.id && !c.archived);
+  const acts = [...actionsOf(t.id), ...cards.flatMap(c => actionsOf(c.id))];
+  return { cards, acts };
+}
+function matchTarget(t){
+  if (!filterOn()) return true;
+  const { cards, acts } = nodesOfTarget(t);
+  const today = todayStr(), in7 = addDays(today, 7);
+  const open = [];   // tanggal yang masih terbuka
+  if (t.deadline && t.status !== "Selesai") open.push(t.deadline);
+  cards.forEach(c => { if (c.deadline && c.status !== "Selesai") open.push(c.deadline); });
+  acts.forEach(a => { if (a.date && !a.done) open.push(a.date); });
+  if (FILTER.when === "late" && !open.some(d => d < today)) return false;
+  if (FILTER.when === "week" && !open.some(d => d >= today && d <= in7)) return false;
+  if (FILTER.pic) {
+    const p = FILTER.pic.toLowerCase();
+    if (![t, ...cards, ...acts].some(x => (x.pic || "").toLowerCase() === p)) return false;
+  }
+  if (FILTER.q) {
+    const q = FILTER.q.toLowerCase();
+    const hay = [t.title, t.note, t.pic, ...cards.map(c => c.title + " " + (c.note || "")), ...acts.map(a => a.text)].join(" ").toLowerCase();
+    if (!hay.includes(q)) return false;
+  }
+  return true;
+}
+function addDays(s, n){ const d = new Date(s + "T00:00:00"); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
+function renderFilters(){
+  const bar = $("#filters");
+  if (bar.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;   // jangan ganggu saat mengetik
+  bar.innerHTML = "";
+  const pics = [...new Set([...DB.targets, ...DB.cards, ...DB.items].map(x => (x.pic || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const chip = (v, label) => h("button", { class: "fchip" + (FILTER.when === v ? " on" : ""), onclick: () => { FILTER.when = v; renderFilters(); renderBoard(); } }, label);
+  const shown = DB.targets.filter(t => visible(t) && matchTarget(t)).length;
+  bar.append(
+    chip("all", "Semua"), chip("week", "7 hari ke depan"), chip("late", "Lewat deadline"),
+    h("select", { title: "Filter PIC", onchange: e => { FILTER.pic = e.target.value; renderFilters(); renderBoard(); } },
+      h("option", { value: "" }, "Semua PIC"),
+      pics.map(p => h("option", { value: p, selected: p === FILTER.pic }, p))),
+    h("input", { type: "search", placeholder: "Cari…", value: FILTER.q,
+      oninput: e => { FILTER.q = e.target.value.trim(); renderBoard(); updateFilterCount(); } }),
+    h("span", { class: "muted", id: "fCount" }, filterOn() ? `${shown} target cocok` : ""),
+    filterOn() && h("button", { class: "icon", title: "Hapus filter", onclick: () => { FILTER.when = "all"; FILTER.pic = ""; FILTER.q = ""; renderFilters(); renderBoard(); } }, "× reset"));
+}
+function updateFilterCount(){
+  const el = $("#fCount"); if (!el) return;
+  el.textContent = filterOn() ? `${DB.targets.filter(t => visible(t) && matchTarget(t)).length} target cocok` : "";
 }
 
 // kartu (dipakai untuk Target di board dan Kartu di dalam target)
@@ -692,7 +794,11 @@ function renderModal(){
         h("div", { id: "aBar" }),
         h("div", { class: "items", id: "aList" }),
         canEdit && h("div", { class: "addrow" }, aText, aPic, aDate, h("button", { class: "btn", onclick: addAction }, "Tambah")),
-        canEdit && bulk),
+        canEdit && bulk,
+        canEdit && h("div", { class: "ai-row" },
+          h("button", { class: "ai-btn", onclick: () => openAI("split", { type: view.type, id: view.id }) }, isT ? "✨ Pecah jadi kartu & action" : "✨ Pecah jadi action"),
+          h("button", { class: "ai-btn", onclick: () => openAI("update", { type: view.type, id: view.id }) }, "✨ Update dari catatan rapat"),
+          h("button", { class: "ai-btn", onclick: () => openAI("minutes", { type: view.type, id: view.id }) }, "✨ Notulen dari komentar"))),
       h("div", null,
         h("h3", { style: "margin-top:0" }, "Komentar", h("span", { class: "muted", id: "cmCount" })),
         h("div", { class: "comments", id: "cmList" }),
@@ -700,7 +806,7 @@ function renderModal(){
           h("div", { class: "row" }, h("span", { class: "muted", style: "margin-right:auto;align-self:center" }, "Ctrl+Enter = kirim"), sendBtn)))),
     h("div", { class: "modal-foot" },
       h("span", { class: "muted" }, n.created ? "Dibuat " + fmtTime(n.created) : ""),
-      h("span")));
+      h("button", { class: "btn sm", title: "Cetak atau simpan sebagai PDF", onclick: () => printNode(view.type, view.id) }, "Cetak / PDF")));
 
   renderCrumbs();
   renderDynamic();
@@ -731,7 +837,7 @@ function renderKartu(t){
   const nArch = DB.cards.filter(c => c.targetId === t.id && c.archived).length;
   $("#kCount").textContent = cards.length ? String(cards.length) : "";
   list.innerHTML = "";
-  if (!cards.length) list.append(h("div", { class: "muted", style: "padding:4px" }, canEdit ? "Belum ada kartu. Kartu = bagian kerja di dalam target, masing-masing punya action dan komentar sendiri." : "Belum ada kartu."));
+  if (!cards.length) list.append(h("div", { class: "muted", style: "padding:4px;grid-column:1/-1" }, canEdit ? "Belum ada kartu. Kartu = bagian kerja di dalam target, masing-masing punya action dan komentar sendiri." : "Belum ada kartu."));
   cards.forEach(c => list.append(cardEl("card", c)));
   const arch = $("#kArch"); arch.innerHTML = "";
   if (nArch && !showArchived) arch.append(h("button", { class: "add-link", onclick: () => { showArchived = true; renderAll(); } }, `Lihat ${nArch} kartu yang diarsipkan`));
@@ -786,6 +892,433 @@ function renderComments(){
       canEdit && h("button", { class: "icon", title: "Hapus komentar", onclick: () => { if (confirm("Hapus komentar ini?")) removeRow("comments", c.id); } }, "×")),
     h("p", null, c.text))));
   if (atBottom) list.scrollTop = list.scrollHeight;
+}
+
+/* ---------- mode AI (Gemini lewat Apps Script) ---------- */
+let META = { ai: null };
+let AI = null;
+
+const AI_MODES = {
+  goal:    { title: "✨ AI: susun target dari jadwal", hint: "Tempel isi jadwal, upload Excel (.xlsx), atau foto/screenshot. AI membuat target + kartu + action di goal ini." },
+  split:   { title: "✨ AI: pecah jadi kartu & action", hint: "Tempel teks bebas, upload Excel, atau foto. AI memecahnya jadi kartu + action." },
+  update:  { title: "✨ AI: update dari catatan rapat", hint: "Tempel notulen atau foto catatan. AI mengusulkan action yang sudah selesai, action baru, dan perubahan deadline." },
+  minutes: { title: "✨ AI: notulen dari komentar", hint: "AI meringkas komentar jadi ringkasan, keputusan, dan action lanjutan. Catatan tambahan di bawah boleh dikosongkan." }
+};
+
+function openAI(mode, scope){
+  if (DEMO) return toast("Mode AI butuh API_URL (tidak jalan di mode demo)");
+  AI = { mode, scope, image: null, quality: "hemat", rv: null, busy: false };
+  if (mode === "split" && scope.type === "card") AI.cardOnly = true;
+  renderAI();
+  $("#aiOverlay").classList.add("show");
+  setTimeout(() => { const t = $("#aiText"); if (t) t.focus(); }, 50);
+}
+function closeAI(){ AI = null; $("#aiOverlay").classList.remove("show"); $("#aiPanel").innerHTML = ""; }
+$("#aiOverlay").addEventListener("mousedown", e => { if (e.target.id === "aiOverlay" && AI && !AI.busy && !AI.rv) closeAI(); });
+
+function scopeTitle(){
+  if (AI.mode === "goal") { const g = DB.goals.find(x => x.id === AI.scope.goalId); return g ? g.title : ""; }
+  const n = getNode(AI.scope.type, AI.scope.id); return n ? n.title : "";
+}
+
+// teks ringkas = token lebih sedikit
+function compactText(s){
+  return String(s || "").replace(/\r/g, "").split("\n")
+    .map(l => l.replace(/\t{2,}/g, "\t").replace(/ {2,}/g, " ").replace(/[ \t]+$/, "").replace(/^[ \t]+/, ""))
+    .filter(l => l.replace(/[\t ·\-–—_|]/g, "")).join("\n");
+}
+function estTokens(text, ctx, hasImg){
+  const s = text + ctx; let ascii = 0, other = 0;
+  for (const ch of s) { if (ch.charCodeAt(0) < 128) ascii++; else other++; }
+  return Math.ceil(ascii / 4 + other) + (hasImg ? 1100 : 0) + 300;
+}
+const fmtNum = n => Number(n || 0).toLocaleString("id-ID");
+
+function usageLabel(){
+  const a = META && META.ai;
+  if (!a) return h("span", { class: "ai-usage" }, "Kuota: belum diketahui");
+  if (!a.enabled) return h("span", { class: "ai-usage full" }, "API key belum diisi di Apps Script");
+  const full = a.used >= a.limit;
+  return h("span", { class: "ai-usage" + (full ? " full" : ""), title: "Dihitung sendiri oleh Apps Script. Batas resmi ada di AI Studio." },
+    `AI hari ini: ${a.used}/${a.limit} · ${fmtNum(a.tokens)} token` + (full ? " · habis" : ` · sisa ${a.limit - a.used}x`));
+}
+
+// konteks untuk mode update/minutes (dibuat sependek mungkin)
+function buildContext(){
+  const { mode, scope } = AI;
+  if (mode === "update") {
+    const isT = scope.type === "target";
+    const cards = isT ? cardsOf(scope.id) : [];
+    AI.kmap = cards.map(c => c.id);
+    const acts = [...actionsOf(scope.id).map(a => ({ a, k: 0 })),
+                  ...cards.flatMap((c, ci) => actionsOf(c.id).map(a => ({ a, k: ci + 1 })))];
+    AI.amap = acts.map(x => x.a.id);
+    const lines = cards.map((c, i) => `K${i + 1} ${c.title}${c.deadline ? " " + c.deadline : ""}`);
+    acts.forEach((x, i) => lines.push(`${i + 1} [${x.a.done ? "x" : " "}] ${x.a.text}${x.a.pic ? " @" + x.a.pic : ""}${x.a.date ? " " + x.a.date : ""}${x.k ? " K" + x.k : ""}`));
+    return lines.join("\n");
+  }
+  if (mode === "minutes") {
+    return commentsOf(scope.id).sort((a, b) => String(a.created).localeCompare(String(b.created)))
+      .map(c => `${String(c.created).slice(5, 10)} ${c.alias}: ${c.text.replace(/\s+/g, " ").slice(0, 600)}`).join("\n");
+  }
+  return "";
+}
+
+function renderAI(){
+  const p = $("#aiPanel"); p.innerHTML = "";
+  if (!AI) return;
+  const M = AI_MODES[AI.mode];
+  const ta = h("textarea", { id: "aiText", placeholder: AI.mode === "minutes" ? "Catatan tambahan (opsional)…" : "Tempel teks di sini, atau Ctrl+V gambar / screenshot…" });
+  if (AI.text) ta.value = AI.text;
+  const est = h("span", { class: "muted" });
+  const ctx = buildContext();
+  const upd = () => { AI.text = ta.value; est.textContent = `± ${fmtNum(estTokens(compactText(ta.value), ctx, !!AI.image))} token input`; };
+  ta.addEventListener("input", upd);
+  ta.addEventListener("paste", e => {
+    const it = [...(e.clipboardData || {}).items || []].find(i => i.type.startsWith("image/"));
+    if (it) { e.preventDefault(); addImage(it.getAsFile()); }
+  });
+  const file = h("input", { type: "file", accept: "image/*,.xlsx,.xls,.csv,.txt", style: "display:none", onchange: e => { if (e.target.files[0]) addFile(e.target.files[0]); e.target.value = ""; } });
+  const q = v => h("label", null, h("input", { type: "radio", name: "aiq", checked: AI.quality === v, onchange: () => { AI.quality = v; } }), v === "hemat" ? "Hemat (Flash-Lite)" : "Teliti (Flash)");
+  const runBtn = h("button", { class: "btn primary", id: "aiRun", onclick: runAI, disabled: AI.busy }, AI.busy ? "AI sedang membaca…" : "Proses dengan AI");
+
+  p.append(
+    h("div", { class: "modal-head", style: "padding-top:16px" },
+      h("div", { style: "flex:1" }, h("div", { style: "font-weight:700;font-size:17px;color:var(--navy)" }, M.title), h("div", { class: "muted" }, scopeTitle())),
+      h("button", { class: "icon", style: "font-size:20px", title: "Tutup", onclick: closeAI }, "×")),
+    h("div", { class: "ai-body" },
+      h("div", { class: "muted", style: "margin-bottom:8px" }, M.hint,
+        AI.mode === "minutes" ? ` (${commentsOf(AI.scope.id).length} komentar akan dibaca)` : ""),
+      ta,
+      h("div", { class: "ai-tools" },
+        file,
+        AI.mode !== "minutes" && h("button", { class: "btn sm", onclick: () => file.click() }, "📎 Upload foto / Excel / teks"),
+        AI.image && h("span", { class: "thumb" }, h("img", { src: "data:" + AI.image.mimeType + ";base64," + AI.image.data, alt: "" }),
+          `${AI.image.w}×${AI.image.h}`, h("button", { class: "icon", title: "Hapus gambar", onclick: () => { AI.image = null; renderAI(); } }, "×")),
+        q("hemat"), q("teliti"),
+        est),
+      h("div", { class: "ai-tools", style: "justify-content:space-between" },
+        h("span", { class: "muted", style: "flex:1;min-width:240px" }, "Data dikirim ke Google Gemini. Kuota gratis dipakai Google untuk melatih produknya, jadi jangan kirim data rahasia."),
+        usageLabel(), runBtn),
+      h("div", { id: "aiReview" })));
+  upd();
+  if (AI.rv) renderReview();
+}
+
+async function addFile(f){
+  try {
+    if (f.type.startsWith("image/")) return addImage(f);
+    if (/\.(xlsx|xls)$/i.test(f.name)) {
+      setSync("Membaca Excel…");
+      const X = await loadXLSX();
+      const wb = X.read(await f.arrayBuffer(), { type: "array", cellDates: true });
+      const out = [];
+      let rows = 0;
+      wb.SheetNames.forEach(name => {
+        const data = X.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: "" });
+        const lines = data.map(r => r.map(cellText).join("\t")).map(l => l.replace(/\t+$/, "")).filter(l => l.replace(/\t/g, "").trim());
+        if (lines.length) { out.push("## " + name, ...lines); rows += lines.length; }
+      });
+      appendText(compactText(out.join("\n")));
+      setSync(""); toast(`Excel dibaca: ${wb.SheetNames.length} sheet, ${rows} baris. Hapus baris yang tidak perlu supaya lebih hemat.`);
+      return;
+    }
+    appendText(compactText(await f.text()));
+  } catch (e) { setSync(""); toast("Gagal membaca file: " + e.message); }
+}
+function cellText(v){
+  if (v instanceof Date) { const d = new Date(v.getTime() + 43200000); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+  if (typeof v === "boolean") return v ? "ya" : "";
+  if (typeof v === "number") return String(Math.round(v * 1000) / 1000);
+  return String(v).replace(/\s+/g, " ").trim();
+}
+function appendText(s){
+  const ta = $("#aiText"); if (!ta) return;
+  ta.value = (ta.value.trim() ? ta.value.trim() + "\n" : "") + s;
+  ta.dispatchEvent(new Event("input"));
+}
+// gambar diperkecil dulu (maks 1600 px, JPEG) supaya ringan dan hemat token
+function addImage(file){
+  const fr = new FileReader();
+  fr.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      if (!AI) return;
+      const s = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      AI.image = { mimeType: "image/jpeg", data: c.toDataURL("image/jpeg", 0.82).split(",")[1], w: c.width, h: c.height };
+      AI.quality = "teliti";   // membaca gambar lebih akurat dengan Flash
+      AI.text = $("#aiText") ? $("#aiText").value : AI.text;
+      renderAI();
+    };
+    img.onerror = () => toast("Gambar tidak bisa dibaca");
+    img.src = fr.result;
+  };
+  fr.readAsDataURL(file);
+}
+
+async function runAI(){
+  const text = compactText($("#aiText").value);
+  const context = buildContext();
+  if (!text && !AI.image && !(AI.mode === "minutes" && context)) return toast(AI.mode === "minutes" ? "Belum ada komentar atau catatan" : "Isi teks atau upload file dulu");
+  const a = META && META.ai;
+  if (a && a.enabled && a.used >= a.limit) return toast("Batas AI hari ini sudah habis");
+  AI.busy = true; AI.rv = null; AI.text = $("#aiText").value; renderAI();
+  try {
+    const res = await call({ action: "ai", key: editKey, mode: AI.mode, quality: AI.quality, title: scopeTitle(), today: todayStr(),
+      text, context, image: AI.image ? { mimeType: AI.image.mimeType, data: AI.image.data } : null });
+    if (res.meta) META = res.meta;
+    if (!res.ok) throw new Error(res.error || "AI gagal");
+    if (!AI) return;
+    AI.rv = buildReview(res.result);
+    AI.info = res.cached ? "dari cache, 0 token" : `${res.result._model || "Gemini"} · ${fmtNum(res.result._tok)} token`;
+    if (!rvCount(AI.rv).total) { AI.rv = null; toast("AI tidak menemukan usulan dari teks ini"); }
+  } catch (e) { toast(e.message); }
+  if (AI) { AI.busy = false; renderAI(); }
+}
+
+/* ----- review ✓ / ✗ ----- */
+const cleanS = s => String(s || "").replace(/\|/g, "/").replace(/\s+/g, " ").trim();
+const rvAct = a => ({ on: true, t: cleanS(a.t), p: cleanS(a.p), d: toDate(cleanS(a.d)) });
+const rvCard = c => ({ on: true, t: cleanS(c.t) || "Kartu", p: cleanS(c.p), d: toDate(cleanS(c.d)), acts: (c.a || []).filter(a => cleanS(a.t)).map(rvAct) });
+
+function buildReview(r){
+  const m = AI.mode;
+  if (m === "goal") return { targets: (r.g || []).map(t => ({ on: true, t: cleanS(t.t) || "Target", d: toDate(cleanS(t.d)), n: cleanS(t.n),
+    cards: (t.c || []).map(rvCard), acts: (t.a || []).filter(a => cleanS(a.t)).map(rvAct) })) };
+  if (m === "split") {
+    const cards = (r.c || []).map(rvCard), acts = (r.a || []).filter(a => cleanS(a.t)).map(rvAct);
+    if (AI.cardOnly) return { cards: [], acts: [...acts, ...cards.flatMap(c => c.acts)] };
+    return { cards, acts };
+  }
+  if (m === "update") {
+    const item = i => DB.items.find(x => x.id === AI.amap[i - 1]);
+    const done = (r.x || []).map(i => item(i)).filter(x => x && !x.done).map(x => ({ on: true, id: x.id, t: x.text }));
+    const dl = (r.dl || []).map(o => ({ it: item(o.i), d: toDate(cleanS(o.d)) })).filter(o => o.it && o.d && o.d !== o.it.date)
+      .map(o => ({ on: true, id: o.it.id, t: o.it.text, from: o.it.date, d: o.d }));
+    const add = (r.n || []).filter(a => cleanS(a.t)).map(a => ({ ...rvAct(a), k: AI.kmap[(a.k || 0) - 1] || "" }));
+    const n = getNode(AI.scope.type, AI.scope.id);
+    const st = STATUS.includes(r.s) && n && r.s !== n.status ? { on: true, v: r.s, from: n.status } : null;
+    return { done, dl, add, st };
+  }
+  if (m === "minutes") return { s: String(r.s || "").trim(), keep: true, k: (r.k || []).map(x => ({ on: true, t: cleanS(x) })).filter(x => x.t),
+    acts: (r.a || []).filter(a => cleanS(a.t)).map(rvAct) };
+  return {};
+}
+
+function rvCount(rv){
+  let total = 0, on = 0;
+  const c = (x, parentOn) => { total++; if (x.on && parentOn) on++; return x.on && parentOn; };
+  const acts = (arr, pOn) => (arr || []).forEach(a => c(a, pOn));
+  const cards = (arr, pOn) => (arr || []).forEach(k => { const o = c(k, pOn); acts(k.acts, o); });
+  if (rv.targets) rv.targets.forEach(t => { const o = c(t, true); cards(t.cards, o); acts(t.acts, o); });
+  cards(rv.cards, true); acts(rv.acts, true);
+  ["done", "dl", "add"].forEach(k => acts(rv[k], true));
+  if (rv.st) c(rv.st, true);
+  if (rv.k) acts(rv.k, true);
+  if (rv.s) { total++; if (rv.keep) on++; }
+  return { total, on };
+}
+
+function renderReview(){
+  const box = $("#aiReview"); if (!box || !AI.rv) return;
+  const rv = AI.rv;
+  box.innerHTML = "";
+  const tg = (o, re) => h("button", { class: "tg" + (o.on ? "" : " no"), title: o.on ? "Diterima (klik untuk tolak)" : "Ditolak (klik untuk terima)", onclick: () => { o.on = !o.on; re(); } }, o.on ? "✓" : "✗");
+  const inp = (o, k, ph, type) => h("input", { type: type || "text", value: o[k] || "", placeholder: ph || "", oninput: e => { o[k] = e.target.value; } });
+  const rerender = () => renderReview();
+  const actRow = (a, lvl, dim) => h("div", { class: `rv-row l${lvl}` + (a.on ? "" : " off") + (dim ? " dim" : "") },
+    tg(a, rerender), inp(a, "t", "Action"), inp(a, "p", "PIC"), inp(a, "d", "", "date"));
+  const cardRows = (k, lvl, dim) => [
+    h("div", { class: `rv-row head l${lvl}` + (k.on ? "" : " off") + (dim ? " dim" : "") }, tg(k, rerender), inp(k, "t", "Judul kartu"), inp(k, "p", "PIC"), inp(k, "d", "", "date")),
+    ...k.acts.map(a => actRow(a, lvl + 1, dim || !k.on))];
+  const list = h("div", { class: "rv-list" });
+
+  if (rv.targets) rv.targets.forEach(t => {
+    list.append(h("div", { class: "rv-row head" + (t.on ? "" : " off") }, tg(t, rerender), inp(t, "t", "Judul target"), inp(t, "n", "Catatan"), inp(t, "d", "", "date")));
+    t.acts.forEach(a => list.append(actRow(a, 1, !t.on)));
+    t.cards.forEach(k => list.append(...cardRows(k, 1, !t.on)));
+  });
+  if (AI.mode === "split") {
+    (rv.acts || []).forEach(a => list.append(actRow(a, 0, false)));
+    (rv.cards || []).forEach(k => list.append(...cardRows(k, 0, false)));
+  }
+  if (AI.mode === "update") {
+    const sec = t => list.append(h("div", { class: "rv-sec" }, t));
+    const simple = (o, label) => list.append(h("div", { class: "rv-row" + (o.on ? "" : " off") }, tg(o, rerender), h("span", { class: "rv-text" }, label)));
+    if (rv.done.length) { sec("Tandai selesai"); rv.done.forEach(o => simple(o, "☑ " + o.t)); }
+    if (rv.dl.length) { sec("Ubah deadline"); rv.dl.forEach(o => list.append(h("div", { class: "rv-row" + (o.on ? "" : " off") }, tg(o, rerender), h("span", { class: "rv-text", style: "grid-column:auto" }, `${o.t} (${o.from ? fmtShort(o.from) : "tanpa tanggal"} →)`), h("span"), inp(o, "d", "", "date")))); }
+    if (rv.add.length) {
+      sec("Action baru");
+      const ks = AI.kmap.map(id => getNode("card", id)).filter(Boolean);
+      rv.add.forEach(a => {
+        list.append(actRow(a, 0, false));
+        if (ks.length) list.append(h("div", { class: "rv-row l1" + (a.on ? "" : " dim") }, h("span"),
+          h("select", { style: "grid-column:2/-1;padding:3px 6px;border:1px solid var(--grey-2);border-radius:5px;font-size:12px", onchange: e => { a.k = e.target.value; } },
+            h("option", { value: "" }, "→ langsung di target"),
+            ks.map(k => h("option", { value: k.id, selected: k.id === a.k }, "→ kartu: " + k.title)))));
+      });
+    }
+    if (rv.st) { sec("Status"); simple(rv.st, `Status: ${rv.st.from} → ${rv.st.v}`); }
+  }
+  if (AI.mode === "minutes") {
+    list.append(h("div", { class: "rv-row" + (rv.keep ? "" : " off") },
+      h("button", { class: "tg" + (rv.keep ? "" : " no"), onclick: () => { rv.keep = !rv.keep; rerender(); } }, rv.keep ? "✓" : "✗"),
+      h("span", { class: "rv-text", style: "font-weight:700" }, "Simpan sebagai komentar notulen")));
+    list.append(h("textarea", { rows: 4, style: "width:100%;margin:2px 0 6px;font-size:13px", value: rv.s, oninput: e => { rv.s = e.target.value; } }));
+    if (rv.k.length) { list.append(h("div", { class: "rv-sec" }, "Keputusan")); rv.k.forEach(k => list.append(h("div", { class: "rv-row" + (k.on ? "" : " off") }, tg(k, rerender), h("input", { value: k.t, style: "grid-column:2/-1", oninput: e => { k.t = e.target.value; } })))); }
+    if (rv.acts.length) { list.append(h("div", { class: "rv-sec" }, "Action lanjutan (disimpan ke daftar action)")); rv.acts.forEach(a => list.append(actRow(a, 0, false))); }
+  }
+
+  const cnt = rvCount(rv);
+  box.append(h("div", { class: "rv" },
+    h("h4", null, "Usulan AI", h("span", { class: "muted", style: "font-weight:400" }, AI.info || ""),
+      h("span", { style: "margin-left:auto;display:flex;gap:6px" },
+        h("button", { class: "btn sm", onclick: () => setAll(true) }, "✓ semua"),
+        h("button", { class: "btn sm", onclick: () => setAll(false) }, "✗ semua"))),
+    h("div", { class: "muted", style: "margin-bottom:6px" }, "Klik ✓ / ✗ untuk menerima atau menolak. Teks, PIC, dan tanggal bisa diedit langsung."),
+    list,
+    h("div", { class: "rv-foot" },
+      h("button", { class: "btn", onclick: () => { AI.rv = null; renderAI(); } }, "Buang hasil"),
+      h("button", { class: "btn primary", disabled: !cnt.on, onclick: saveReview }, `Simpan yang dipilih (${cnt.on} dari ${cnt.total})`))));
+}
+function setAll(v){
+  const walk = o => { if (!o || typeof o !== "object") return; if ("on" in o) o.on = v; Object.values(o).forEach(x => Array.isArray(x) ? x.forEach(walk) : (x && typeof x === "object" ? walk(x) : 0)); };
+  walk(AI.rv); if ("keep" in AI.rv) AI.rv.keep = v; renderReview();
+}
+
+function saveReview(){
+  const rv = AI.rv, m = AI.mode, sc = AI.scope;
+  const tables = { targets: [], cards: [], items: [], comments: [] };
+  const mkAct = (a, pid, o) => ({ id: uid(), parentId: pid, text: a.t.trim(), pic: a.p.trim(), date: toDate(a.d), done: false, order: o });
+  const addActs = (arr, pid) => { let o = maxOrder(actionsOf(pid)); arr.filter(a => a.on && a.t.trim()).forEach(a => tables.items.push(mkAct(a, pid, ++o))); };
+  const addCards = (arr, tid) => {
+    let o = maxOrder(DB.cards.filter(c => c.targetId === tid));
+    arr.filter(k => k.on && k.t.trim()).forEach(k => {
+      const nc = newNode({ targetId: tid, title: k.t.trim(), pic: k.p.trim(), deadline: toDate(k.d), order: ++o });
+      tables.cards.push(nc);
+      let ao = 0; k.acts.filter(a => a.on && a.t.trim()).forEach(a => tables.items.push(mkAct(a, nc.id, ++ao)));
+    });
+  };
+  if (m === "goal") {
+    let o = maxOrder(DB.targets.filter(t => t.goalId === sc.goalId));
+    rv.targets.filter(t => t.on && t.t.trim()).forEach(t => {
+      const nt = newNode({ goalId: sc.goalId, title: t.t.trim(), deadline: toDate(t.d), note: t.n.trim(), order: ++o });
+      tables.targets.push(nt);
+      let ao = 0; t.acts.filter(a => a.on && a.t.trim()).forEach(a => tables.items.push(mkAct(a, nt.id, ++ao)));
+      addCards(t.cards, nt.id);
+    });
+  } else if (m === "split") {
+    addActs(rv.acts, sc.id);
+    if (sc.type === "target") addCards(rv.cards, sc.id);
+  } else if (m === "update") {
+    const ch = {};
+    rv.done.filter(o => o.on).forEach(o => { ch[o.id] = { ...(ch[o.id] || DB.items.find(x => x.id === o.id)), done: true }; });
+    rv.dl.filter(o => o.on && toDate(o.d)).forEach(o => { ch[o.id] = { ...(ch[o.id] || DB.items.find(x => x.id === o.id)), date: toDate(o.d) }; });
+    tables.items.push(...Object.values(ch).filter(Boolean));
+    const byParent = {};
+    rv.add.filter(a => a.on && a.t.trim()).forEach(a => { const pid = a.k || sc.id; (byParent[pid] = byParent[pid] || []).push(a); });
+    Object.entries(byParent).forEach(([pid, arr]) => addActs(arr, pid));
+    if (rv.st && rv.st.on) { const n = getNode(sc.type, sc.id); if (n) tables[tableOf(sc.type)].push({ ...n, status: rv.st.v }); }
+  } else if (m === "minutes") {
+    addActs(rv.acts, sc.id);
+    if (rv.keep && rv.s.trim()) {
+      const ks = rv.k.filter(k => k.on && k.t.trim());
+      const as = rv.acts.filter(a => a.on && a.t.trim());
+      const txt = ["📝 Notulen (AI) " + fmtDate(todayStr()), rv.s.trim(),
+        ks.length ? "\nKeputusan:\n" + ks.map(k => "• " + k.t.trim()).join("\n") : "",
+        as.length ? "\nAction:\n" + as.map(a => "• " + a.t.trim() + (a.p ? " (" + a.p.trim() + ")" : "") + (toDate(a.d) ? " · " + fmtShort(toDate(a.d)) : "")).join("\n") : ""
+      ].filter(Boolean).join("\n");
+      tables.comments.push({ id: uid(), parentId: sc.id, alias: (store.get("alias") || "Notulen") + " (AI)", text: txt, created: nowIso() });
+    }
+  }
+  Object.keys(tables).forEach(k => { if (!tables[k].length) delete tables[k]; });
+  if (!Object.keys(tables).length) return toast("Tidak ada yang dipilih");
+  const n = Object.values(tables).reduce((s, a) => s + a.length, 0);
+  saveMany(tables);
+  closeAI();
+  toast(`${n} perubahan disimpan`);
+}
+
+/* ---------- Excel (SheetJS, dimuat hanya saat perlu) ---------- */
+let xlsxP = null;
+function loadXLSX(){
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  if (!xlsxP) xlsxP = new Promise((res, rej) => {
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+    s.onload = () => res(window.XLSX);
+    s.onerror = () => { xlsxP = null; rej(new Error("pembaca Excel gagal dimuat")); };
+    document.head.append(s);
+  });
+  return xlsxP;
+}
+
+/* ---------- export seluruh board ---------- */
+async function exportBoard(){
+  const goals = DB.goals.slice().sort(byOrder);
+  const rows = [["Goal", "Target", "Status target", "PIC target", "Deadline target", "Kartu", "Deadline kartu", "Action", "PIC", "Tanggal", "Selesai", "Arsip"]];
+  const com = [["Goal", "Target", "Kartu", "Alias", "Waktu", "Komentar"]];
+  goals.forEach(g => DB.targets.filter(t => t.goalId === g.id).sort(byOrder).forEach(t => {
+    const base = [g.title, t.title, t.status, t.pic, t.deadline];
+    const push = (k, a) => rows.push([...base, k ? k.title : "", k ? k.deadline : "", a ? a.text : "", a ? a.pic : "", a ? a.date : "", a ? (a.done ? "ya" : "") : "", (t.archived || (k && k.archived)) ? "ya" : ""]);
+    const direct = sortItems(actionsOf(t.id));
+    const cards = DB.cards.filter(c => c.targetId === t.id).sort(byOrder);
+    if (!direct.length && !cards.length) push(null, null);
+    direct.forEach(a => push(null, a));
+    cards.forEach(k => { const as = sortItems(actionsOf(k.id)); if (!as.length) push(k, null); as.forEach(a => push(k, a)); });
+    commentsOf(t.id).forEach(c => com.push([g.title, t.title, "", c.alias, fmtTime(c.created), c.text]));
+    cards.forEach(k => commentsOf(k.id).forEach(c => com.push([g.title, t.title, k.title, c.alias, fmtTime(c.created), c.text])));
+  }));
+  const name = `${CONFIG.BOARD_TITLE.replace(/[^\w\- ]+/g, "").trim() || "Board"}_${todayStr()}`;
+  try {
+    const X = await loadXLSX();
+    const wb = X.utils.book_new();
+    const ws = X.utils.aoa_to_sheet(rows); ws["!cols"] = [18, 28, 12, 12, 12, 26, 12, 40, 12, 12, 8, 6].map(w => ({ wch: w }));
+    const wc = X.utils.aoa_to_sheet(com); wc["!cols"] = [18, 28, 26, 14, 18, 60].map(w => ({ wch: w }));
+    X.utils.book_append_sheet(wb, ws, "Board"); X.utils.book_append_sheet(wb, wc, "Komentar");
+    X.writeFile(wb, name + ".xlsx");
+  } catch (e) {   // cadangan: CSV
+    const csv = "\ufeff" + rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
+    const a = h("a", { href: URL.createObjectURL(new Blob([csv], { type: "text/csv" })), download: name + ".csv" });
+    document.body.append(a); a.click(); a.remove();
+    toast("Excel gagal dimuat, diganti CSV");
+  }
+}
+
+/* ---------- cetak / PDF ---------- */
+function printNode(type, id){
+  const n = getNode(type, id); if (!n) return;
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const target = type === "target" ? n : getNode("target", n.targetId);
+  const goal = target && DB.goals.find(g => g.id === target.goalId);
+  const acts = arr => arr.length ? "<table>" + sortItems(arr).map(a =>
+    `<tr><td class="c">${a.done ? "☑" : "☐"}</td><td>${esc(a.text)}</td><td>${esc(a.pic)}</td><td>${a.date ? esc(fmtDate(a.date)) : ""}</td></tr>`).join("") + "</table>" : `<p class="m">Tidak ada action.</p>`;
+  const meta = x => `<p class="m">Status: <b>${esc(x.status)}</b>${x.pic ? " · PIC: <b>" + esc(x.pic) + "</b>" : ""}${x.deadline ? " · Deadline: <b>" + esc(fmtDate(x.deadline)) + "</b>" : ""}</p>${x.note ? `<p class="note">${esc(x.note)}</p>` : ""}`;
+  const coms = pid => { const cs = commentsOf(pid).sort((a, b) => String(a.created).localeCompare(String(b.created)));
+    return cs.length ? cs.map(c => `<div class="cm"><b>${esc(c.alias)}</b> <span class="m">${esc(fmtTime(c.created))}</span><div>${esc(c.text).replace(/\n/g, "<br>")}</div></div>`).join("") : ""; };
+  const all = allActions(type, n), done = all.filter(a => a.done).length;
+  let body = `<div class="m">${esc(goal ? goal.title : "")}${type === "card" ? " › " + esc(target ? target.title : "") : ""}</div>
+    <h1>${esc(n.title)}</h1>${meta(n)}<p class="m">Progress: ${done}/${all.length} action${all.length ? " (" + Math.round(done / all.length * 100) + "%)" : ""}</p>
+    <h2>Action</h2>${acts(actionsOf(n.id))}`;
+  if (type === "target") cardsOf(n.id).forEach(k => {
+    body += `<h2>Kartu: ${esc(k.title)}</h2>${meta(k)}${acts(actionsOf(k.id))}${commentsOf(k.id).length ? "<h3>Komentar kartu</h3>" + coms(k.id) : ""}`;
+  });
+  if (commentsOf(n.id).length) body += `<h2>Komentar</h2>${coms(n.id)}`;
+  const html = `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>${esc(n.title)}</title><style>
+    body{font-family:"Noto Sans JP","Segoe UI","Hiragino Sans",sans-serif;color:#1e2633;margin:28px;font-size:12.5px;line-height:1.5}
+    h1{font-size:20px;color:#1f3a5f;margin:4px 0}h2{font-size:14px;color:#1f3a5f;border-bottom:1px solid #e4e7ec;padding-bottom:3px;margin-top:20px}
+    h3{font-size:12.5px;margin:10px 0 4px}.m{color:#6b7280;font-size:11.5px;margin:2px 0}.note{background:#f4f5f7;padding:6px 8px;border-radius:4px;white-space:pre-wrap}
+    table{width:100%;border-collapse:collapse}td{padding:3px 6px;border-bottom:1px solid #f0f1f3;vertical-align:top}td.c{width:18px}
+    .cm{margin:6px 0;padding:6px 8px;background:#f4f5f7;border-radius:4px;break-inside:avoid}.foot{margin-top:24px;color:#a0a7b4;font-size:10.5px}
+    @media print{body{margin:12mm}}</style></head><body>${body}
+    <div class="foot">${esc(CONFIG.BOARD_TITLE)} · dicetak ${esc(fmtTime(nowIso()))}</div></body></html>`;
+  const w = window.open("", "_blank");
+  if (!w) return toast("Popup diblokir browser. Izinkan popup untuk halaman ini.");
+  w.document.write(html); w.document.close(); w.focus();
+  setTimeout(() => w.print(), 400);
 }
 
 /* ---------- tempel banyak ---------- */
@@ -871,11 +1404,21 @@ $("#keyInput").addEventListener("keydown", e => { if (e.key === "Enter") tryKey(
 $("#keyCancel").addEventListener("click", () => $("#keyOverlay").classList.remove("show"));
 
 /* ---------- lain-lain ---------- */
+$("#exportBtn").addEventListener("click", exportBoard);
+$("#mailBtn").addEventListener("click", async () => {
+  setSync("Mengirim email…");
+  try {
+    const r = await call({ action: "digestTest", key: editKey });
+    if (!r.ok) throw new Error(r.error || "Gagal");
+    setSync(""); toast(r.sent ? `Email ringkasan terkirim (${r.sent} item)` : "Tidak ada yang lewat deadline / jatuh tempo, email tidak dikirim");
+  } catch (e) { setSync("Gagal kirim email", true); toast(e.message); }
+});
 $("#archBtn").addEventListener("click", () => { showArchived = !showArchived; renderAll(); });
 $("#overlay").addEventListener("mousedown", e => { if (e.target.id === "overlay") closeModal(); });
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
   if ($("#menu").classList.contains("show")) return closeMenu();
+  if (AI) { if (!AI.busy) closeAI(); return; }
   if (view && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) {
     if (view.type === "card" && view.parentId && getNode("target", view.parentId)) openNode("target", view.parentId);
     else closeModal();
