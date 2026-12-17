@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#1f3a5f; --navy-2:#2d5286; --navy-soft:#e9eff7;
+    --bg:#ffffff; --grey:#f4f5f7; --grey-2:#e4e7ec; --grey-3:#a0a7b4;
+    --text:#1e2633; --muted:#6b7280;
+    --red:#b4232c; --red-soft:#fdecec; --amber:#a1620b; --amber-soft:#fdf4e3;
+    --green:#25704a; --green-soft:#e5f3eb;
+    --radius:8px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:"Noto Sans JP","Segoe UI","Hiragino Sans",system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.5}
+  button,input,select,textarea{font:inherit;color:inherit}
+  button{cursor:pointer}
+  a{color:var(--navy-2)}
+
+  header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;
+    padding:12px 20px;background:#fff;border-bottom:1px solid var(--grey-2)}
+  header h1{margin:0;font-size:18px;font-weight:700;color:var(--navy);flex:1;min-width:0;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sync{font-size:12px;color:var(--muted)}
+  .sync.err{color:var(--red)}
+  .btn{border:1px solid var(--grey-2);background:#fff;border-radius:6px;padding:6px 12px;white-space:nowrap}
+  .btn:hover{border-color:var(--navy-2)}
+  .btn.primary{background:var(--navy);border-color:var(--navy);color:#fff}
+  .btn.primary:hover{background:var(--navy-2)}
+  .btn.danger{color:var(--red)}
+  .btn.danger:hover{border-color:var(--red)}
+  .btn.on{background:var(--navy-soft);border-color:var(--navy);color:var(--navy);font-weight:500}
+  .btn.sm{padding:3px 10px;font-size:13px}
+  .icon{border:0;background:none;padding:2px 6px;border-radius:4px;color:var(--grey-3);font-size:14px;line-height:1.2}
+  .icon:hover{background:var(--grey-2);color:var(--text)}
+
+  .banner{margin:12px 20px 0;padding:8px 12px;border-radius:6px;background:var(--amber-soft);color:var(--amber);font-size:13px}
+
+  #board{display:flex;align-items:flex-start;gap:14px;padding:16px 20px 40px;overflow-x:auto;min-height:calc(100vh - 60px)}
+  .col{flex:0 0 290px;background:var(--grey);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 110px)}
+  .col-head{display:flex;align-items:center;gap:6px;padding:2px 4px}
+  .col-title{font-weight:700;flex:1;word-break:break-word}
+  .count{font-size:12px;color:var(--muted)}
+  .cards{display:flex;flex-direction:column;gap:8px;overflow-y:auto;min-height:4px}
+
+  .card{position:relative;background:#fff;border:1px solid var(--grey-2);border-radius:var(--radius);padding:10px 12px;cursor:pointer;outline:none}
+  .card:hover,.card:focus{border-color:var(--navy-2);box-shadow:0 1px 4px rgba(31,58,95,.08)}
+  .card.done .card-title{color:var(--muted);text-decoration:line-through}
+  .card.archived{opacity:.55;border-style:dashed}
+  .card .more{position:absolute;top:6px;right:6px;opacity:.55}
+  .card:hover .more,.card:focus .more{opacity:1}
+  .card-title{font-weight:500;word-break:break-word;padding-right:20px}
+  .stripe{height:6px;width:40px;border-radius:3px;margin-bottom:6px}
+  .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .meta2{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font-size:12px;color:var(--muted)}
+  .chip{font-size:12px;padding:1px 8px;border-radius:999px;background:var(--grey);color:var(--muted);white-space:nowrap}
+  .chip.red{background:var(--red-soft);color:var(--red)}
+  .chip.amber{background:var(--amber-soft);color:var(--amber)}
+  .chip.green{background:var(--green-soft);color:var(--green)}
+  .chip.navy{background:var(--navy-soft);color:var(--navy)}
+  .bar{height:4px;background:var(--grey-2);border-radius:99px;overflow:hidden;margin-top:6px}
+  .bar>i{display:block;height:100%;background:var(--navy)}
+  .bar.full>i{background:var(--green)}
+
+  .adder{display:flex;flex-direction:column;gap:6px}
+  .adder input{width:100%;padding:8px 10px;border:1px solid var(--navy-2);border-radius:6px;background:#fff}
+  .adder small{color:var(--muted);font-size:12px}
+  .add-link{border:0;background:none;text-align:left;padding:6px 8px;border-radius:6px;color:var(--muted)}
+  .add-link:hover{background:var(--grey-2);color:var(--text)}
+  .col.new{background:transparent;border:1px dashed var(--grey-2)}
+
+  .empty{margin:60px auto;text-align:center;color:var(--muted);max-width:420px}
+  .empty b{display:block;color:var(--text);font-size:16px;margin-bottom:4px}
+
+  /* modal */
+  .overlay{position:fixed;inset:0;background:rgba(20,30,45,.35);display:none;align-items:flex-start;justify-content:center;
+    padding:40px 16px;overflow-y:auto;z-index:10}
+  .overlay.show{display:flex}
+  .modal{background:#fff;border-radius:12px;width:100%;max-width:1040px;box-shadow:0 10px 40px rgba(0,0,0,.15);overflow:hidden}
+  .modal-stripe{height:6px}
+  .crumbs{padding:14px 20px 0;font-size:12px;color:var(--muted)}
+  .crumbs a{text-decoration:none}
+  .crumbs a:hover{text-decoration:underline}
+  .modal-head{display:flex;align-items:flex-start;gap:6px;padding:4px 20px 8px}
+  .title-in{flex:1;font-size:20px;font-weight:700;border:1px solid transparent;border-radius:6px;padding:4px 6px;background:none;min-width:0}
+  .title-in:not(:disabled):hover,.title-in:focus{border-color:var(--grey-2);outline:none}
+  .title-in:disabled{color:var(--text)}
+  .arch-note{margin:0 20px 8px;padding:6px 10px;border-radius:6px;background:var(--amber-soft);color:var(--amber);font-size:13px;display:flex;align-items:center;gap:10px}
+  .modal-body{display:grid;grid-template-columns:1.45fr 1fr;gap:24px;padding:8px 20px 20px}
+  @media (max-width:800px){.title-in{font-size:17px}.modal-body{grid-template-columns:1fr}.overlay{padding:0}.modal{border-radius:0;min-height:100%}}
+  .fields{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+  .field label{display:block;font-size:12px;color:var(--muted);margin-bottom:3px}
+  .field input,.field select,.field textarea,.cform input,.cform textarea,.addrow input,.bulk textarea,.dialog input,.item-edit input,.menu select{
+    width:100%;padding:7px 9px;border:1px solid var(--grey-2);border-radius:6px;background:#fff}
+  :is(.field,.cform,.addrow,.bulk,.dialog,.item-edit,.menu) :is(input,select,textarea):focus{outline:none;border-color:var(--navy-2)}
+  .field input:disabled,.field select:disabled,.field textarea:disabled{background:var(--grey);color:var(--text)}
+  .field.full{grid-column:1/-1}
+  textarea{resize:vertical}
+  h3{font-size:14px;margin:22px 0 8px;display:flex;align-items:center;gap:8px}
+  h3 .muted{font-weight:400}
+  .muted{color:var(--muted);font-size:12px}
+  .total{margin-top:8px;font-size:12px;color:var(--muted)}
+
+  .kartu-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+  .kartu-grid .card{background:#fff}
+  .kartu-adder{margin-top:8px}
+  .kartu-adder input{width:100%;padding:7px 9px;border:1px solid var(--navy-2);border-radius:6px}
+
+  .items{display:flex;flex-direction:column}
+  .item{display:flex;align-items:flex-start;gap:8px;padding:5px 4px;border-bottom:1px solid var(--grey)}
+  .item input[type=checkbox]{margin-top:4px;accent-color:var(--navy)}
+  .item-main{flex:1;min-width:0}
+  .item-text{word-break:break-word}
+  .item-text.editable{cursor:text}
+  .item.done .item-text{color:var(--muted);text-decoration:line-through}
+  .item-sub{display:flex;gap:8px;font-size:12px;color:var(--muted)}
+  .item-sub .late{color:var(--red)}
+  .item-edit{display:grid;grid-template-columns:1fr 120px 140px auto;gap:6px;padding:6px 0;border-bottom:1px solid var(--grey)}
+  .addrow{display:grid;grid-template-columns:1fr 120px 140px auto;gap:6px;margin-top:8px}
+  @media (max-width:560px){.addrow,.item-edit{grid-template-columns:1fr 1fr}.addrow>:first-child,.item-edit>:first-child{grid-column:1/-1}}
+  .bulk{margin-top:8px}
+  .bulk summary{cursor:pointer;color:var(--navy-2);font-size:13px}
+  .bulk textarea{margin-top:6px;min-height:130px;font-size:13px;font-family:ui-monospace,Consolas,"Noto Sans JP",monospace}
+  .bulk .row{display:flex;justify-content:space-between;align-items:flex-start;margin-top:6px;gap:8px}
+
+  .comments{display:flex;flex-direction:column;gap:10px;max-height:460px;overflow-y:auto;padding-right:4px}
+  .comment{background:var(--grey);border-radius:8px;padding:8px 10px}
+  .comment-head{display:flex;gap:8px;align-items:baseline}
+  .comment-head b{color:var(--navy)}
+  .comment-head .icon{margin-left:auto}
+  .comment p{margin:3px 0 0;white-space:pre-wrap;word-break:break-word}
+  .cform{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+  .cform textarea{min-height:70px}
+  .cform .row{display:flex;justify-content:flex-end}
+  .modal-foot{display:flex;justify-content:space-between;align-items:center;padding:12px 20px;border-top:1px solid var(--grey-2)}
+
+  /* menu aksi */
+  .menu{position:fixed;z-index:30;width:240px;background:#fff;border:1px solid var(--grey-2);border-radius:10px;
+    box-shadow:0 8px 28px rgba(0,0,0,.14);padding:8px;display:none}
+  .menu.show{display:block}
+  .menu-title{font-weight:700;font-size:13px;padding:2px 6px 6px;border-bottom:1px solid var(--grey);margin-bottom:6px}
+  .menu-label{font-size:12px;color:var(--muted);padding:4px 6px 2px}
+  .swatches{display:flex;gap:6px;padding:4px 6px 6px}
+  .sw{width:26px;height:20px;border-radius:4px;border:1px solid var(--grey-2);background:#fff;font-size:11px;color:var(--muted);padding:0}
+  .sw.on{outline:2px solid var(--text);outline-offset:1px}
+  .menu select{margin:0 0 6px;padding:5px 7px}
+  .menu-item{display:block;width:100%;text-align:left;border:0;background:none;padding:6px 8px;border-radius:6px}
+  .menu-item:hover{background:var(--grey)}
+  .menu-item.danger{color:var(--red)}
+
+  .dialog{background:#fff;border-radius:12px;padding:20px;width:100%;max-width:360px;margin-top:80px}
+  .dialog h2{margin:0 0 10px;font-size:16px;color:var(--navy)}
+  .dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+  .err-text{color:var(--red);font-size:12px;min-height:16px;margin-top:6px}
+
+  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:#fff;
+    padding:8px 14px;border-radius:6px;font-size:13px;display:none;z-index:40}
+</style>
+</head>
+<body>
+
+<header>
+  <h1 id="boardTitle">Board</h1>
+  <span id="sync" class="sync"></span>
+  <button class="btn" id="archBtn" style="display:none">Arsip</button>
+  <button class="btn" id="refreshBtn" title="Muat ulang data">⟳</button>
+  <button class="btn" id="editBtn">Mode edit</button>
+</header>
+<div id="banner"></div>
+<main id="board"></main>
+
+<div class="overlay" id="overlay"><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
+<div class="menu" id="menu"></div>
+
+<div class="overlay" id="keyOverlay">
+  <div class="dialog">
+    <h2>Masuk mode edit</h2>
+    <div class="muted">Mode edit untuk membuat dan mengubah goal, target, kartu, dan action. Komentar tidak perlu kode.</div>
+    <input type="password" id="keyInput" placeholder="Kode edit" style="margin-top:10px" autocomplete="off">
+    <div class="err-text" id="keyErr"></div>
+    <div class="row">
+      <button class="btn" id="keyCancel">Batal</button>
+      <button class="btn primary" id="keyOk">Masuk</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ======================= PENGATURAN ======================= */
+const CONFIG = {
+  // Tempel URL Web App dari Google Apps Script di sini.
+  // Kalau dikosongkan, board berjalan dalam "mode demo" (data hanya di browser ini).
+  API_URL: "https://script.google.com/macros/s/AKfycbzVAV7PZlxlIAu6xNyRieuPa-_6HwTDOOd8gP20QhBUO6ZWZbKSRVxUstHbKyea5QJ6MA/exec",
+  BOARD_TITLE: "Board Saya",
+  // Opsional, anti-spam ringan. Harus sama dengan COMMENT_KEY di Code.gs.
+  COMMENT_KEY: ""
+};
+/* ========================================================== */
+
+const STATUS = ["Belum mulai", "Berjalan", "Selesai", "Ditunda"];
+const LABELS = { navy: "#2d5286", teal: "#2a8a8a", green: "#3a9160", amber: "#d39a2c", red: "#c94a4a", purple: "#7a5fae" };
+const MONTHS = ["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];
+const TABLE_KEYS = ["goals", "targets", "cards", "items", "comments"];
+const DEMO = !CONFIG.API_URL;
+
+/* ---------- penyimpanan lokal (aman kalau localStorage tidak tersedia) ---------- */
+const store = (() => {
+  const mem = {};
+  return {
+    get(k){ try { return localStorage.getItem("board:" + k); } catch(e){ return mem[k] ?? null; } },
+    set(k, v){ try { localStorage.setItem("board:" + k, v); } catch(e){ mem[k] = v; } },
+    del(k){ try { localStorage.removeItem("board:" + k); } catch(e){ delete mem[k]; } }
+  };
+})();
+
+/* ---------- state ---------- */
+let DB = { goals: [], targets: [], cards: [], items: [], comments: [] };
+let canEdit = false;
+let editKey = store.get("editKey") || "";
+let view = null;           // {type:'target'|'card', id}
+let openAdder = null;      // goal id yang sedang menambah target
+let goalAdderOpen = false;
+let showArchived = false;
+let pending = 0;
+let queue = Promise.resolve();
+
+/* ---------- util ---------- */
+const $ = s => document.querySelector(s);
+function h(tag, props, ...kids){
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k in el && k !== "list" && k !== "type") el[k] = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  kids.flat(Infinity).forEach(c => {
+    if (c === null || c === undefined || c === false) return;
+    el.append(c.nodeType ? c : document.createTextNode(String(c)));
+  });
+  return el;
+}
+function appendAll(el, ...kids){ kids.flat(Infinity).forEach(c => { if (c !== null && c !== undefined && c !== false) el.append(c); }); }
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const nowIso = () => new Date().toISOString();
+const pad = n => String(n).padStart(2, "0");
+function todayStr(){ const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
+function daysFromToday(s){ return Math.round((Date.parse(s + "T00:00:00") - Date.parse(todayStr() + "T00:00:00")) / 864e5); }
+function fmtDate(s){ if (!s) return ""; const [y,m,d] = s.split("-").map(Number); return `${d} ${MONTHS[m-1]} ${y}`; }
+function fmtShort(s){ if (!s) return ""; const [y,m,d] = s.split("-").map(Number); return `${d} ${MONTHS[m-1]}` + (y !== new Date().getFullYear() ? ` ${String(y).slice(2)}` : ""); }
+function fmtTime(iso){ const d = new Date(iso); if (isNaN(d)) return ""; return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+const byOrder = (a, b) => (a.order - b.order) || String(a.created || "").localeCompare(String(b.created || ""));
+const maxOrder = arr => arr.reduce((m, x) => Math.max(m, x.order || 0), 0);
+function sortItems(arr){
+  return arr.slice().sort((a, b) => {
+    if (a.date && b.date && a.date !== b.date) return a.date < b.date ? -1 : 1;
+    if (a.date && !b.date) return -1;
+    if (!a.date && b.date) return 1;
+    return a.order - b.order;
+  });
+}
+function toast(msg){ const t = $("#toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = "none", 3500); }
+function setSync(text, err){ const s = $("#sync"); s.textContent = text; s.className = "sync" + (err ? " err" : ""); }
+
+/* ---------- query data ---------- */
+const tableOf = type => type === "target" ? "targets" : "cards";
+const getNode = (type, id) => DB[tableOf(type)].find(x => x.id === id);
+const visible = x => showArchived || !x.archived;
+const cardsOf = (tid, all) => DB.cards.filter(c => c.targetId === tid && (all || visible(c))).sort(byOrder);
+const actionsOf = pid => DB.items.filter(i => i.parentId === pid);
+const commentsOf = pid => DB.comments.filter(c => c.parentId === pid);
+function allActions(type, node){
+  if (type === "card") return actionsOf(node.id);
+  return [...actionsOf(node.id), ...DB.cards.filter(c => c.targetId === node.id && !c.archived).flatMap(c => actionsOf(c.id))];
+}
+
+function normalize(d){
+  const truthy = v => v === true || v === "true" || v === "TRUE" || v === "1";
+  const node = x => ({ ...x, order: Number(x.order) || 0, status: x.status || STATUS[0], label: x.label || "", archived: truthy(x.archived) });
+  return {
+    goals: (d.goals || []).map(g => ({ ...g, order: Number(g.order) || 0 })),
+    targets: (d.targets || []).map(node),
+    cards: (d.cards || []).map(node),
+    items: (d.items || []).map(i => ({ ...i, parentId: i.parentId || i.targetId, pic: i.pic || "", order: Number(i.order) || 0, done: truthy(i.done) })),
+    comments: (d.comments || []).map(c => ({ ...c, parentId: c.parentId || c.targetId }))
+  };
+}
+
+/* ---------- API ---------- */
+function upsertLocal(db, table, rows){
+  rows.forEach(r => {
+    const arr = db[table]; const i = arr.findIndex(x => x.id === r.id);
+    if (i >= 0) arr[i] = { ...arr[i], ...r }; else arr.push({ ...r });
+  });
+}
+function localApi(req){
+  let db = null;
+  try { db = JSON.parse(store.get("demoDB") || "null"); } catch(e){}
+  db = db || {};
+  TABLE_KEYS.forEach(k => db[k] = db[k] || []);
+  if (req) {
+    if (req.action === "comment") {
+      db.comments.push({ id: uid(), parentId: req.parentId, alias: req.alias, text: req.text, created: nowIso() });
+    } else if (req.action === "save") {
+      upsertLocal(db, req.table, req.rows);
+    } else if (req.action === "saveMany") {
+      Object.entries(req.tables).forEach(([t, rows]) => upsertLocal(db, t, rows));
+    } else if (req.action === "delete") {
+      cascadeDelete(db, req.table, req.id);
+    }
+    store.set("demoDB", JSON.stringify(db));
+  }
+  return Promise.resolve({ ok: true, data: db });
+}
+function cascadeDelete(db, table, id){
+  if (table === "goals") db.targets.filter(t => t.goalId === id).forEach(t => cascadeDelete(db, "targets", t.id));
+  if (table === "targets") db.cards.filter(c => c.targetId === id).forEach(c => cascadeDelete(db, "cards", c.id));
+  if (table === "targets" || table === "cards") {
+    db.items = db.items.filter(x => (x.parentId || x.targetId) !== id);
+    db.comments = db.comments.filter(x => (x.parentId || x.targetId) !== id);
+  }
+  db[table] = db[table].filter(x => x.id !== id);
+}
+async function remote(req){
+  const res = req
+    ? await fetch(CONFIG.API_URL, { method: "POST", body: JSON.stringify(req) })   // text/plain: tanpa preflight
+    : await fetch(CONFIG.API_URL + (CONFIG.API_URL.includes("?") ? "&" : "?") + "t=" + Date.now());
+  return res.json();
+}
+const call = req => DEMO ? localApi(req) : remote(req);
+
+// tulis data: antre satu per satu, UI sudah berubah lebih dulu
+function write(req){
+  pending++; setSync("Menyimpan…");
+  queue = queue.then(async () => {
+    try {
+      const res = await call({ ...req, key: editKey });
+      if (!res.ok) throw new Error(res.error || "Gagal menyimpan");
+      pending--;
+      if (pending === 0) { DB = normalize(res.data); renderAll(); setSync("Tersimpan"); }
+    } catch (e) {
+      pending--;
+      setSync("Gagal menyimpan", true); toast(e.message);
+      if (pending === 0) load();
+    }
+  });
+  return queue;
+}
+async function load(){
+  if (pending) return;
+  try {
+    setSync("Memuat…");
+    const res = await call(null);
+    if (!res.ok) throw new Error(res.error || "Gagal memuat");
+    if (pending) return;
+    DB = normalize(res.data); renderAll();
+    setSync("Diperbarui " + new Date().toTimeString().slice(0, 5));
+  } catch (e) {
+    setSync("Gagal memuat", true);
+    toast("Tidak bisa terhubung ke server. Cek API_URL.");
+  }
+}
+function saveRows(table, rows){
+  upsertLocal(DB, table, rows);
+  renderAll();
+  return write({ action: "save", table, rows });
+}
+function saveMany(tables){
+  Object.entries(tables).forEach(([t, rows]) => upsertLocal(DB, t, rows));
+  renderAll();
+  return write({ action: "saveMany", tables });
+}
+function removeRow(table, id){
+  cascadeDelete(DB, table, id);
+  renderAll();
+  return write({ action: "delete", table, id });
+}
+
+/* ---------- board ---------- */
+function renderAll(){
+  renderBoard();
+  if (view) {
+    const node = getNode(view.type, view.id);
+    if (!node) {
+      if (view.type === "card" && view.parentId && getNode("target", view.parentId)) openNode("target", view.parentId);
+      else closeModal();
+    } else renderDynamic();
+  }
+  const nArch = DB.targets.filter(t => t.archived).length + DB.cards.filter(c => c.archived).length;
+  $("#archBtn").style.display = nArch || showArchived ? "" : "none";
+  $("#archBtn").textContent = showArchived ? "Sembunyikan arsip" : `Arsip (${nArch})`;
+  $("#archBtn").classList.toggle("on", showArchived);
+}
+
+function renderBoard(){
+  const board = $("#board");
+  const scroll = board.scrollLeft;
+  board.innerHTML = "";
+  const goals = DB.goals.slice().sort(byOrder);
+  if (!goals.length && !canEdit) {
+    board.append(h("div", { class: "empty" },
+      h("b", null, "Board masih kosong"),
+      "Klik ", h("b", { style: "display:inline;font-size:inherit" }, "Mode edit"), " di kanan atas untuk membuat goal pertama."));
+    return;
+  }
+  goals.forEach(g => board.append(renderColumn(g)));
+  if (canEdit) board.append(renderGoalAdder());
+  board.scrollLeft = scroll;
+  const f = board.querySelector("[data-autofocus]"); if (f) f.focus();
+}
+
+function renderColumn(g){
+  const targets = DB.targets.filter(t => t.goalId === g.id && visible(t)).sort(byOrder);
+  const title = h("span", { class: "col-title" }, g.title);
+  return h("section", { class: "col" },
+    h("div", { class: "col-head" },
+      title,
+      h("span", { class: "count" }, targets.length),
+      canEdit && h("button", { class: "icon", title: "Ganti nama goal", onclick: () => renameGoal(g, title) }, "✎"),
+      canEdit && h("button", { class: "icon", title: "Hapus goal", onclick: () => deleteGoal(g) }, "×")),
+    h("div", { class: "cards" }, targets.map(t => cardEl("target", t))),
+    canEdit && renderTargetAdder(g));
+}
+
+// kartu (dipakai untuk Target di board dan Kartu di dalam target)
+function cardEl(type, n){
+  const acts = allActions(type, n);
+  const done = acts.filter(i => i.done).length;
+  const nCom = commentsOf(n.id).length;
+  const nKartu = type === "target" ? DB.cards.filter(c => c.targetId === n.id && !c.archived).length : 0;
+  const pct = acts.length ? done / acts.length : 0;
+  const more = canEdit && h("button", { class: "icon more", title: "Aksi", onclick: e => { e.stopPropagation(); openMenu(type, n, e.currentTarget); } }, "⋯");
+  return h("article", {
+      class: "card" + (n.status === "Selesai" ? " done" : "") + (n.archived ? " archived" : ""), tabindex: 0,
+      onclick: () => openNode(type, n.id),
+      onkeydown: e => { if (e.key === "Enter" && e.target === e.currentTarget) openNode(type, n.id); } },
+    n.label && LABELS[n.label] && h("div", { class: "stripe", style: `background:${LABELS[n.label]}` }),
+    more,
+    h("div", { class: "card-title" }, n.title || "(tanpa judul)"),
+    h("div", { class: "meta" }, n.archived && h("span", { class: "chip amber" }, "Arsip"), deadlineChip(n), statusChip(n.status), n.pic && h("span", { class: "chip" }, "PIC: " + n.pic)),
+    (nKartu || acts.length || nCom) ? h("div", { class: "meta2" },
+      nKartu ? h("span", null, `Kartu ${nKartu}`) : null,
+      acts.length ? h("span", null, `Action ${done}/${acts.length}`) : null,
+      nCom ? h("span", null, `Komentar ${nCom}`) : null) : null,
+    acts.length ? h("div", { class: "bar" + (pct === 1 ? " full" : "") }, h("i", { style: `width:${Math.round(pct * 100)}%` })) : null);
+}
+
+function deadlineChip(n){
+  if (!n.deadline) return null;
+  if (n.status === "Selesai") return h("span", { class: "chip" }, fmtDate(n.deadline));
+  const d = daysFromToday(n.deadline);
+  if (d < 0) return h("span", { class: "chip red" }, `Lewat ${-d} hari · ${fmtShort(n.deadline)}`);
+  if (d === 0) return h("span", { class: "chip red" }, "Deadline hari ini");
+  if (d <= 7) return h("span", { class: "chip amber" }, `${d} hari lagi · ${fmtShort(n.deadline)}`);
+  return h("span", { class: "chip" }, fmtDate(n.deadline));
+}
+function statusChip(s){
+  const cls = { "Berjalan": "navy", "Selesai": "green", "Ditunda": "amber" }[s] || "";
+  return h("span", { class: "chip " + cls }, s || STATUS[0]);
+}
+
+function newNode(extra){
+  return { id: uid(), title: "", pic: "", deadline: "", status: STATUS[0], note: "", label: "", archived: false, order: 0, created: nowIso(), ...extra };
+}
+
+function renderTargetAdder(g){
+  if (openAdder !== g.id) return h("button", { class: "add-link", onclick: () => { openAdder = g.id; goalAdderOpen = false; renderBoard(); } }, "+ Tambah target");
+  const input = h("input", { placeholder: "Judul target, lalu Enter", "data-autofocus": "1",
+    onkeydown: e => {
+      if (e.key === "Escape") { openAdder = null; renderBoard(); }
+      if (e.key === "Enter" && input.value.trim()) {
+        saveRows("targets", [newNode({ goalId: g.id, title: input.value.trim(), order: maxOrder(DB.targets.filter(t => t.goalId === g.id)) + 1 })]);
+      }
+    } });
+  return h("div", { class: "adder" }, input,
+    h("small", null, "Enter = simpan · Esc = tutup ", h("button", { class: "icon", onclick: () => { openAdder = null; renderBoard(); } }, "tutup")));
+}
+
+function renderGoalAdder(){
+  if (!goalAdderOpen) {
+    return h("section", { class: "col new" },
+      h("button", { class: "add-link", onclick: () => { goalAdderOpen = true; openAdder = null; renderBoard(); } }, "+ Tambah goal"),
+      !DB.goals.length && h("small", { class: "muted", style: "padding:0 8px" }, "Goal = kolom. Isinya target. Di dalam target ada kartu dan action."));
+  }
+  const input = h("input", { placeholder: "Nama goal, lalu Enter", "data-autofocus": "1",
+    onkeydown: e => {
+      if (e.key === "Escape") { goalAdderOpen = false; renderBoard(); }
+      if (e.key === "Enter" && input.value.trim()) {
+        saveRows("goals", [{ id: uid(), title: input.value.trim(), order: maxOrder(DB.goals) + 1, created: nowIso() }]);
+      }
+    } });
+  return h("section", { class: "col new" }, h("div", { class: "adder" }, input, h("small", null, "Enter = simpan · Esc = tutup")));
+}
+
+function renameGoal(g, titleEl){
+  const input = h("input", { value: g.title, style: "flex:1;padding:4px 6px;border:1px solid var(--navy-2);border-radius:4px;min-width:0" });
+  let fin = false;
+  const finish = ok => {
+    if (fin) return; fin = true;
+    const v = input.value.trim();
+    if (ok && v && v !== g.title) saveRows("goals", [{ ...g, title: v }]); else renderBoard();
+  };
+  input.addEventListener("keydown", e => { if (e.key === "Enter") finish(true); if (e.key === "Escape") finish(false); });
+  input.addEventListener("blur", () => finish(true));
+  titleEl.replaceWith(input); input.focus(); input.select();
+}
+function deleteGoal(g){
+  const n = DB.targets.filter(t => t.goalId === g.id).length;
+  if (confirm(`Hapus goal "${g.title}"` + (n ? ` beserta ${n} target di dalamnya?` : "?"))) removeRow("goals", g.id);
+}
+
+/* ---------- menu aksi (⋯) ---------- */
+function openMenu(type, n, anchor){
+  const menu = $("#menu"); menu.innerHTML = "";
+  const table = tableOf(type);
+  const apply = p => { closeMenu(); saveRows(table, [{ ...n, ...p }]); if (view && view.id === n.id) renderModal(); };
+
+  let moveSel;
+  if (type === "target") {
+    moveSel = h("select", { onchange: e => apply({ goalId: e.target.value, order: maxOrder(DB.targets.filter(t => t.goalId === e.target.value)) + 1 }) },
+      DB.goals.slice().sort(byOrder).map(g => h("option", { value: g.id, selected: g.id === n.goalId }, g.title)));
+  } else {
+    moveSel = h("select", { onchange: e => apply({ targetId: e.target.value, order: maxOrder(DB.cards.filter(c => c.targetId === e.target.value)) + 1 }) },
+      DB.goals.slice().sort(byOrder).map(g => h("optgroup", { label: g.title },
+        DB.targets.filter(t => t.goalId === g.id).sort(byOrder).map(t => h("option", { value: t.id, selected: t.id === n.targetId }, t.title)))));
+  }
+
+  menu.append(
+    h("div", { class: "menu-title" }, (type === "target" ? "Aksi target" : "Aksi kartu")),
+    h("div", { class: "menu-label" }, "Label warna"),
+    h("div", { class: "swatches" },
+      h("button", { class: "sw" + (!n.label ? " on" : ""), title: "Tanpa label", onclick: () => apply({ label: "" }) }, "–"),
+      Object.entries(LABELS).map(([k, c]) => h("button", { class: "sw" + (n.label === k ? " on" : ""), title: k, style: `background:${c};border-color:${c}`, onclick: () => apply({ label: k }) }))),
+    h("div", { class: "menu-label" }, type === "target" ? "Pindah ke goal" : "Pindah ke target"),
+    moveSel,
+    h("button", { class: "menu-item", onclick: () => { closeMenu(); duplicate(type, n); } }, "Duplikat"),
+    h("button", { class: "menu-item", onclick: () => apply({ archived: !n.archived }) }, n.archived ? "Kembalikan dari arsip" : "Arsipkan"),
+    h("button", { class: "menu-item danger", onclick: () => { closeMenu(); deleteNode(type, n); } }, "Hapus"));
+
+  menu.classList.add("show");
+  const r = anchor.getBoundingClientRect();
+  const mh = menu.offsetHeight, mw = menu.offsetWidth;
+  let top = r.bottom + 4; if (top + mh > innerHeight - 8) top = Math.max(8, r.top - mh - 4);
+  menu.style.top = top + "px";
+  menu.style.left = Math.min(Math.max(8, r.right - mw), innerWidth - mw - 8) + "px";
+}
+function closeMenu(){ $("#menu").classList.remove("show"); }
+document.addEventListener("mousedown", e => { if (!e.target.closest("#menu") && !e.target.closest(".more")) closeMenu(); });
+$("#board").addEventListener("scroll", closeMenu);
+
+function copyActions(fromId, toId){
+  return actionsOf(fromId).map(i => ({ ...i, id: uid(), parentId: toId, done: false }));
+}
+function duplicate(type, n){
+  if (type === "target") {
+    const nt = { ...n, id: uid(), title: n.title + " (salinan)", archived: false, order: maxOrder(DB.targets.filter(t => t.goalId === n.goalId)) + 1, created: nowIso() };
+    const cards = [], items = copyActions(n.id, nt.id);
+    DB.cards.filter(c => c.targetId === n.id && !c.archived).forEach(c => {
+      const nc = { ...c, id: uid(), targetId: nt.id, created: nowIso() };
+      cards.push(nc); items.push(...copyActions(c.id, nc.id));
+    });
+    saveMany({ targets: [nt], cards, items });
+    toast(`Target diduplikat (${cards.length} kartu, ${items.length} action)`);
+  } else {
+    const nc = { ...n, id: uid(), title: n.title + " (salinan)", archived: false, order: maxOrder(DB.cards.filter(c => c.targetId === n.targetId)) + 1, created: nowIso() };
+    const items = copyActions(n.id, nc.id);
+    saveMany({ cards: [nc], items });
+    toast(`Kartu diduplikat (${items.length} action)`);
+  }
+}
+function deleteNode(type, n){
+  const what = type === "target" ? "target" : "kartu";
+  const extra = type === "target" ? "beserta kartu, action, dan komentarnya" : "beserta action dan komentarnya";
+  if (confirm(`Hapus ${what} "${n.title}" ${extra}?\n(Kalau hanya ingin menyembunyikan, pakai Arsipkan.)`)) removeRow(tableOf(type), n.id);
+}
+
+/* ---------- detail (modal) ---------- */
+function openNode(type, id){
+  const n = getNode(type, id);
+  view = { type, id, parentId: type === "card" && n ? n.targetId : null };
+  closeMenu(); renderModal();
+  $("#overlay").classList.add("show");
+  $("#overlay").scrollTop = 0;
+}
+function closeModal(){ view = null; $("#overlay").classList.remove("show"); $("#modal").innerHTML = ""; }
+
+function renderModal(){
+  const n = getNode(view.type, view.id); if (!n) return closeModal();
+  const isT = view.type === "target";
+  const table = tableOf(view.type);
+  const dis = !canEdit;
+  const m = $("#modal"); m.innerHTML = "";
+  const patch = p => { const cur = getNode(view.type, view.id); if (cur) saveRows(table, [{ ...cur, ...p }]); };
+  const field = (label, el, full) => h("div", { class: "field" + (full ? " full" : "") }, h("label", null, label), el);
+
+  // pindah (goal untuk target, target untuk kartu)
+  const parentSel = isT
+    ? h("select", { disabled: dis, onchange: e => patch({ goalId: e.target.value, order: maxOrder(DB.targets.filter(t => t.goalId === e.target.value)) + 1 }) },
+        DB.goals.slice().sort(byOrder).map(g => h("option", { value: g.id, selected: g.id === n.goalId }, g.title)))
+    : h("select", { disabled: dis, onchange: e => { view.parentId = e.target.value; patch({ targetId: e.target.value, order: maxOrder(DB.cards.filter(c => c.targetId === e.target.value)) + 1 }); renderCrumbs(); } },
+        DB.goals.slice().sort(byOrder).map(g => h("optgroup", { label: g.title },
+          DB.targets.filter(t => t.goalId === g.id).sort(byOrder).map(t => h("option", { value: t.id, selected: t.id === n.targetId }, t.title)))));
+  const statusSel = h("select", { disabled: dis, onchange: e => patch({ status: e.target.value }) },
+    STATUS.map(s => h("option", { value: s, selected: s === n.status }, s)));
+
+  // action: tambah satu
+  const aText = h("input", { placeholder: "Action baru, lalu Enter", onkeydown: e => { if (e.key === "Enter") addAction(); } });
+  const aPic = h("input", { placeholder: "PIC", onkeydown: e => { if (e.key === "Enter") addAction(); } });
+  const aDate = h("input", { type: "date", title: "Deadline action (opsional)" });
+  function addAction(){
+    const text = aText.value.trim(); if (!text) return;
+    saveRows("items", [{ id: uid(), parentId: view.id, text, pic: aPic.value.trim(), date: aDate.value || "", done: false, order: maxOrder(actionsOf(view.id)) + 1 }]);
+    aText.value = ""; aText.focus();
+  }
+
+  // action: tempel banyak (di target bisa sekalian membuat kartu dengan baris "# ...")
+  const bulkText = h("textarea", { placeholder: isT
+    ? "# Minggu 4 · Fondasi | 2027-01-10\nStarter Next.js + tema Navy | Hadi\nSkema database | 2027-01-08\n\n# Minggu 5 | 2027-01-17\nLogin email (Supabase Auth)"
+    : "Starter Next.js + tema Navy | Hadi\n2027-01-08 | Skema database\nAction tanpa PIC dan tanggal juga boleh" });
+  const bulk = h("details", { class: "bulk" },
+    h("summary", null, isT ? "Tempel banyak (kartu + action) sekaligus" : "Tempel banyak action sekaligus"),
+    bulkText,
+    h("div", { class: "row" },
+      h("span", { class: "muted" },
+        "Satu baris = satu action: teks | PIC | tanggal (PIC dan tanggal opsional). ",
+        isT ? "Baris diawali # = kartu baru: # judul | deadline | PIC." : "Bisa juga copy kolom dari Excel."),
+      h("button", { class: "btn primary", onclick: () => doBulk(bulkText, isT) }, "Tambahkan")));
+
+  // komentar
+  const aliasIn = h("input", { placeholder: "Alias / nama kamu", value: store.get("alias") || "", maxLength: 40 });
+  const textIn = h("textarea", { placeholder: "Tulis komentar…", maxLength: 3000 });
+  const sendBtn = h("button", { class: "btn primary", onclick: sendComment }, "Kirim");
+  async function sendComment(){
+    const alias = aliasIn.value.trim(), text = textIn.value.trim();
+    if (!alias) { aliasIn.focus(); return toast("Isi alias dulu"); }
+    if (!text) { textIn.focus(); return; }
+    store.set("alias", alias);
+    sendBtn.disabled = true; setSync("Mengirim…");
+    try {
+      const res = await call({ action: "comment", parentId: view.id, alias, text, commentKey: CONFIG.COMMENT_KEY });
+      if (!res.ok) throw new Error(res.error || "Gagal mengirim");
+      textIn.value = "";
+      if (!pending) { DB = normalize(res.data); renderAll(); }
+      setSync("Terkirim");
+    } catch (e) { setSync("Gagal mengirim", true); toast(e.message); }
+    sendBtn.disabled = false;
+  }
+  textIn.addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) sendComment(); });
+
+  appendAll(m,
+    n.label && LABELS[n.label] ? h("div", { class: "modal-stripe", style: `background:${LABELS[n.label]}` }) : null,
+    h("div", { class: "crumbs", id: "crumbs" }),
+    h("div", { class: "modal-head" },
+      h("input", { class: "title-in", value: n.title, disabled: dis, "aria-label": "Judul",
+        onchange: e => patch({ title: e.target.value.trim() || "(tanpa judul)" }) }),
+      canEdit && h("button", { class: "icon more", style: "font-size:18px", title: "Aksi", onclick: e => openMenu(view.type, getNode(view.type, view.id), e.currentTarget) }, "⋯"),
+      h("button", { class: "icon", style: "font-size:20px", title: "Tutup (Esc)", onclick: closeModal }, "×")),
+    n.archived && h("div", { class: "arch-note" }, `${isT ? "Target" : "Kartu"} ini diarsipkan.`,
+      canEdit && h("button", { class: "btn sm", onclick: () => { patch({ archived: false }); renderModal(); } }, "Kembalikan")),
+    h("div", { class: "modal-body" },
+      h("div", null,
+        h("div", { class: "fields" },
+          field(isT ? "Goal" : "Target", parentSel),
+          field("Status", statusSel),
+          field("PIC", h("input", { value: n.pic || "", disabled: dis, placeholder: dis ? "" : "Nama / alias", onchange: e => patch({ pic: e.target.value.trim() }) })),
+          field("Deadline", h("input", { type: "date", value: n.deadline || "", disabled: dis, onchange: e => patch({ deadline: e.target.value }) })),
+          field("Catatan", h("textarea", { rows: 3, value: n.note || "", disabled: dis, placeholder: dis ? "" : "Tujuan, tanda selesai, link, dll.", onchange: e => patch({ note: e.target.value }) }), true)),
+        isT && h("div", { class: "total", id: "totalProg" }),
+        isT && [
+          h("h3", null, "Kartu", h("span", { class: "muted", id: "kCount" })),
+          h("div", { class: "kartu-grid", id: "kList" }),
+          h("div", { id: "kArch" }),
+          canEdit && h("div", { class: "kartu-adder" }, h("input", { placeholder: "+ Tambah kartu (judul, lalu Enter)",
+            onkeydown: e => {
+              const v = e.target.value.trim();
+              if (e.key === "Enter" && v) {
+                saveRows("cards", [newNode({ targetId: view.id, title: v, order: maxOrder(DB.cards.filter(c => c.targetId === view.id)) + 1 })]);
+                e.target.value = "";
+              }
+            } }))],
+        h("h3", null, "Action", h("span", { class: "muted", id: "aCount" })),
+        h("div", { id: "aBar" }),
+        h("div", { class: "items", id: "aList" }),
+        canEdit && h("div", { class: "addrow" }, aText, aPic, aDate, h("button", { class: "btn", onclick: addAction }, "Tambah")),
+        canEdit && bulk),
+      h("div", null,
+        h("h3", { style: "margin-top:0" }, "Komentar", h("span", { class: "muted", id: "cmCount" })),
+        h("div", { class: "comments", id: "cmList" }),
+        h("div", { class: "cform" }, aliasIn, textIn,
+          h("div", { class: "row" }, h("span", { class: "muted", style: "margin-right:auto;align-self:center" }, "Ctrl+Enter = kirim"), sendBtn)))),
+    h("div", { class: "modal-foot" },
+      h("span", { class: "muted" }, n.created ? "Dibuat " + fmtTime(n.created) : ""),
+      h("span")));
+
+  renderCrumbs();
+  renderDynamic();
+}
+
+function renderCrumbs(){
+  const el = $("#crumbs"); if (!el || !view) return;
+  const n = getNode(view.type, view.id); if (!n) return;
+  const target = view.type === "target" ? n : getNode("target", n.targetId);
+  const goal = target && DB.goals.find(g => g.id === target.goalId);
+  el.innerHTML = "";
+  el.append(goal ? goal.title : "", " › ");
+  if (view.type === "target") el.append("Target");
+  else el.append(h("a", { href: "#", onclick: e => { e.preventDefault(); openNode("target", target.id); } }, target ? target.title : "?"), " › Kartu");
+}
+
+function renderDynamic(){
+  const n = getNode(view.type, view.id); if (!n) return;
+  if (view.type === "target") renderKartu(n);
+  renderActions();
+  renderComments();
+  renderCrumbs();
+}
+
+function renderKartu(t){
+  const list = $("#kList"); if (!list) return;
+  const cards = cardsOf(t.id);
+  const nArch = DB.cards.filter(c => c.targetId === t.id && c.archived).length;
+  $("#kCount").textContent = cards.length ? String(cards.length) : "";
+  list.innerHTML = "";
+  if (!cards.length) list.append(h("div", { class: "muted", style: "padding:4px" }, canEdit ? "Belum ada kartu. Kartu = bagian kerja di dalam target, masing-masing punya action dan komentar sendiri." : "Belum ada kartu."));
+  cards.forEach(c => list.append(cardEl("card", c)));
+  const arch = $("#kArch"); arch.innerHTML = "";
+  if (nArch && !showArchived) arch.append(h("button", { class: "add-link", onclick: () => { showArchived = true; renderAll(); } }, `Lihat ${nArch} kartu yang diarsipkan`));
+  const acts = allActions("target", t), done = acts.filter(i => i.done).length;
+  $("#totalProg").textContent = acts.length ? `Progress total (target + semua kartu): ${done}/${acts.length} action · ${Math.round(done / acts.length * 100)}%` : "";
+}
+
+function renderActions(){
+  const list = $("#aList"); if (!list) return;
+  const items = sortItems(actionsOf(view.id));
+  const done = items.filter(i => i.done).length;
+  const pct = items.length ? done / items.length : 0;
+  $("#aCount").textContent = items.length ? `${done}/${items.length} · ${Math.round(pct * 100)}%` : "";
+  $("#aBar").innerHTML = "";
+  if (items.length) $("#aBar").append(h("div", { class: "bar" + (pct === 1 ? " full" : ""), style: "margin:0 0 6px" }, h("i", { style: `width:${Math.round(pct * 100)}%` })));
+  list.innerHTML = "";
+  if (!items.length) list.append(h("div", { class: "muted", style: "padding:4px" }, view.type === "target" ? "Belum ada action langsung di target ini." : "Belum ada action."));
+  const today = todayStr();
+  items.forEach(it => {
+    const row = h("div", { class: "item" + (it.done ? " done" : "") },
+      h("input", { type: "checkbox", checked: it.done, disabled: !canEdit, onchange: e => saveRows("items", [{ ...it, done: e.target.checked }]) }),
+      h("div", { class: "item-main" },
+        h("div", { class: "item-text" + (canEdit ? " editable" : ""), title: canEdit ? "Klik untuk ubah" : null, onclick: canEdit ? () => editAction(it, row) : null }, it.text),
+        (it.pic || it.date) ? h("div", { class: "item-sub" },
+          it.pic ? h("span", null, "PIC: " + it.pic) : null,
+          it.date ? h("span", { class: !it.done && it.date < today ? "late" : "" }, "Deadline " + fmtShort(it.date)) : null) : null),
+      canEdit && h("button", { class: "icon", title: "Ubah", onclick: () => editAction(it, row) }, "✎"),
+      canEdit && h("button", { class: "icon", title: "Hapus action", onclick: () => removeRow("items", it.id) }, "×"));
+    list.append(row);
+  });
+}
+
+function editAction(it, row){
+  const t = h("input", { value: it.text }), p = h("input", { value: it.pic || "", placeholder: "PIC" }), d = h("input", { type: "date", value: it.date || "" });
+  const save = () => { const v = t.value.trim(); if (!v) return; saveRows("items", [{ ...it, text: v, pic: p.value.trim(), date: d.value }]); };
+  [t, p].forEach(x => x.addEventListener("keydown", e => { if (e.key === "Enter") save(); if (e.key === "Escape") renderActions(); }));
+  const ed = h("div", { class: "item-edit" }, t, p, d,
+    h("div", { style: "display:flex;gap:4px" }, h("button", { class: "btn sm primary", onclick: save }, "Simpan"), h("button", { class: "btn sm", onclick: renderActions }, "Batal")));
+  row.replaceWith(ed); t.focus();
+}
+
+function renderComments(){
+  const list = $("#cmList"); if (!list) return;
+  const cs = commentsOf(view.id).sort((a, b) => String(a.created).localeCompare(String(b.created)));
+  $("#cmCount").textContent = cs.length ? String(cs.length) : "";
+  const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 30;
+  list.innerHTML = "";
+  if (!cs.length) list.append(h("div", { class: "muted" }, "Belum ada komentar."));
+  cs.forEach(c => list.append(h("div", { class: "comment" },
+    h("div", { class: "comment-head" },
+      h("b", null, c.alias), h("span", { class: "muted" }, fmtTime(c.created)),
+      canEdit && h("button", { class: "icon", title: "Hapus komentar", onclick: () => { if (confirm("Hapus komentar ini?")) removeRow("comments", c.id); } }, "×")),
+    h("p", null, c.text))));
+  if (atBottom) list.scrollTop = list.scrollHeight;
+}
+
+/* ---------- tempel banyak ---------- */
+const splitParts = s => s.split(/\s*[|\t]\s*/).map(x => x.trim()).filter(Boolean);
+function toDate(s){
+  const m = String(s).match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/);
+  return m ? `${m[1]}-${pad(+m[2])}-${pad(+m[3])}` : "";
+}
+// "teks | PIC | tanggal" — urutan bebas: bagian yang berbentuk tanggal = tanggal, sisanya teks lalu PIC
+function parseParts(s){
+  const parts = splitParts(s);
+  let date = "", rest = [];
+  parts.forEach(p => {
+    const d = toDate(p);
+    if (d && !date) { date = d; return; }
+    const m = p.match(/^(\d{4}[-\/.]\d{1,2}[-\/.]\d{1,2})\s+(.+)$/);   // "2027-01-04 teks"
+    if (m && !date) { date = toDate(m[1]); rest.push(m[2]); return; }
+    rest.push(p);
+  });
+  if (!rest.length) return null;
+  return { text: rest.length > 2 ? rest.slice(0, -1).join(" · ") : rest[0], pic: rest.length > 1 ? rest[rest.length - 1] : "", date };
+}
+function parseBulk(text, allowKartu){
+  const groups = [{ card: null, items: [] }];
+  text.split(/\r?\n/).forEach(raw => {
+    let line = raw.trim(); if (!line) return;
+    if (allowKartu && line.startsWith("#")) {
+      const p = parseParts(line.replace(/^#+\s*/, ""));
+      if (p) groups.push({ card: { title: p.text, pic: p.pic, deadline: p.date }, items: [] });
+      return;
+    }
+    line = line.replace(/^(?:[-•*・]|\d+[.)])\s+/, "").replace(/^#+\s*/, "");
+    const p = parseParts(line); if (p) groups[groups.length - 1].items.push(p);
+  });
+  return groups.filter(g => g.card || g.items.length);
+}
+function doBulk(ta, isT){
+  const groups = parseBulk(ta.value, isT);
+  if (!groups.length) return toast("Tidak ada baris yang bisa dibaca");
+  const cards = [], items = [];
+  let cOrder = maxOrder(DB.cards.filter(c => c.targetId === view.id));
+  groups.forEach(g => {
+    let pid = view.id;
+    if (g.card) {
+      const nc = newNode({ targetId: view.id, title: g.card.title, pic: g.card.pic, deadline: g.card.deadline, order: ++cOrder });
+      cards.push(nc); pid = nc.id;
+    }
+    let o = maxOrder(actionsOf(pid));
+    g.items.forEach(it => items.push({ id: uid(), parentId: pid, text: it.text, pic: it.pic, date: it.date, done: false, order: ++o }));
+  });
+  saveMany({ cards, items });
+  ta.value = "";
+  toast((cards.length ? cards.length + " kartu, " : "") + items.length + " action ditambahkan");
+}
+
+/* ---------- mode edit ---------- */
+function setEdit(on){
+  canEdit = on;
+  $("#editBtn").textContent = on ? "Mode edit: aktif" : "Mode edit";
+  $("#editBtn").classList.toggle("on", on);
+  if (!on) { openAdder = null; goalAdderOpen = false; closeMenu(); }
+  renderAll();
+  if (view) renderModal();
+}
+$("#editBtn").addEventListener("click", () => {
+  if (canEdit) { setEdit(false); if (!DEMO) { editKey = ""; store.del("editKey"); } return; }
+  if (DEMO) return setEdit(true);
+  $("#keyErr").textContent = ""; $("#keyInput").value = "";
+  $("#keyOverlay").classList.add("show"); $("#keyInput").focus();
+});
+async function tryKey(){
+  const k = $("#keyInput").value; if (!k) return;
+  $("#keyOk").disabled = true;
+  try {
+    const res = await call({ action: "check", key: k });
+    if (res.ok) { editKey = k; store.set("editKey", k); $("#keyOverlay").classList.remove("show"); setEdit(true); }
+    else $("#keyErr").textContent = res.error || "Kode salah";
+  } catch (e) { $("#keyErr").textContent = "Tidak bisa terhubung ke server"; }
+  $("#keyOk").disabled = false;
+}
+$("#keyOk").addEventListener("click", tryKey);
+$("#keyInput").addEventListener("keydown", e => { if (e.key === "Enter") tryKey(); if (e.key === "Escape") $("#keyOverlay").classList.remove("show"); });
+$("#keyCancel").addEventListener("click", () => $("#keyOverlay").classList.remove("show"));
+
+/* ---------- lain-lain ---------- */
+$("#archBtn").addEventListener("click", () => { showArchived = !showArchived; renderAll(); });
+$("#overlay").addEventListener("mousedown", e => { if (e.target.id === "overlay") closeModal(); });
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if ($("#menu").classList.contains("show")) return closeMenu();
+  if (view && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) {
+    if (view.type === "card" && view.parentId && getNode("target", view.parentId)) openNode("target", view.parentId);
+    else closeModal();
+  }
+});
+$("#refreshBtn").addEventListener("click", load);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+setInterval(() => { if (!document.hidden) load(); }, 60000);
+
+$("#boardTitle").textContent = CONFIG.BOARD_TITLE;
+document.title = CONFIG.BOARD_TITLE;
+if (DEMO) $("#banner").append(h("div", { class: "banner" },
+  "Mode demo: data hanya tersimpan di browser ini. Isi API_URL di bagian PENGATURAN supaya bisa dipakai bersama."));
+
+(async () => {
+  await load();
+  if (!DEMO && editKey) {
+    try { const r = await call({ action: "check", key: editKey }); if (r.ok) setEdit(true); else store.del("editKey"); } catch (e) {}
+  }
+})();
+</script>
+</body>
+</html>
